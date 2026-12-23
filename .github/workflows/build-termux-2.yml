@@ -1,0 +1,70 @@
+name: Build Termux 2 APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-termux-2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download Google Sans Code font weights
+        run: |
+          mkdir -p app/src/main/res/font
+          curl -fsSL "https://fonts.gstatic.com/s/googlesanscode/v22/pxihyogzv91QhV44Z_GQBHsGf5PuckJMZfIVTPZaiXEp_ht12EVEHsN1sCQNcmTVsw.ttf" -o app/src/main/res/font/google_sans_code_regular.ttf
+          curl -fsSL "https://fonts.gstatic.com/s/googlesanscode/v22/pxihyogzv91QhV44Z_GQBHsGf5PuckJMZfIVTPZaiXEp_ht12EVEHsN1sCQNQGTVsw.ttf" -o app/src/main/res/font/google_sans_code_medium.ttf
+          curl -fsSL "https://fonts.gstatic.com/s/googlesanscode/v22/pxihyogzv91QhV44Z_GQBHsGf5PuckJMZfIVTPZaiXEp_ht12EVEHsN1sCQNrGPVsw.ttf" -o app/src/main/res/font/google_sans_code_semibold.ttf
+          curl -fsSL "https://fonts.gstatic.com/s/googlesanscode/v22/pxihyogzv91QhV44Z_GQBHsGf5PuckJMZfIVTPZaiXEp_ht12EVEHsN1sCQNlWPVsw.ttf" -o app/src/main/res/font/google_sans_code_bold.ttf
+          ls -lh app/src/main/res/font/
+
+      - name: Grant Gradle Wrapper execute permission
+        run: chmod +x gradlew
+
+      - name: Build Termux 2 Debug APKs (apt-android-7)
+        env:
+          TERMUX_PACKAGE_VARIANT: apt-android-7
+          TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: "1"
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: List built APKs
+        run: ls -lh app/build/outputs/apk/debug/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARM64_APK=$(ls app/build/outputs/apk/debug/*arm64-v8a.apk | head -n 1)
+          UNIV_APK=$(ls app/build/outputs/apk/debug/*universal.apk | head -n 1)
+          gh release delete v1.0.0 --yes --cleanup-tag || true
+          gh release create v1.0.0 "$ARM64_APK" "$UNIV_APK" \
+            --title "Termux 2 v1.0.0" \
+            --notes "Termux 2 — Pure Black & White AMOLED Material You build based on official termux/termux-app (com.termux, apt-android-7). Default font: Google Sans Code. Left 3-dot menu with clean session list & New session button. Zero bloat, zero extra apps."
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: termux-2-arm64-v8a
+          path: app/build/outputs/apk/debug/*arm64-v8a.apk
+          if-no-files-found: error
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: termux-2-universal
+          path: app/build/outputs/apk/debug/*universal.apk
+          if-no-files-found: error
