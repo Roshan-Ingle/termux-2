@@ -83,14 +83,14 @@
 
     <style name="Theme.TermuxActivity.DayNight.NoActionBar" parent="Theme.Termux2.AmoledBase">
         <item name="buttonBarButtonStyle">@style/TermuxActivity.Drawer.ButtonBarStyle.Dark</item>
-        <item name="termuxActivityDrawerBackground">#000000</item>
-        <item name="termuxActivityDrawerImageTint">#FFFFFF</item>
+        <item name="termuxActivityDrawerBackground">@color/black</item>
+        <item name="termuxActivityDrawerImageTint">@color/white</item>
 
         <!-- Extra keys colors (pure black & white) -->
-        <item name="extraKeysButtonTextColor">#FFFFFF</item>
-        <item name="extraKeysButtonActiveTextColor">#000000</item>
-        <item name="extraKeysButtonBackgroundColor">#000000</item>
-        <item name="extraKeysButtonActiveBackgroundColor">#FFFFFF</item>
+        <item name="extraKeysButtonTextColor">@color/white</item>
+        <item name="extraKeysButtonActiveTextColor">@color/black</item>
+        <item name="extraKeysButtonBackgroundColor">@color/black</item>
+        <item name="extraKeysButtonActiveBackgroundColor">@color/white</item>
     </style>
 
 </resources>
