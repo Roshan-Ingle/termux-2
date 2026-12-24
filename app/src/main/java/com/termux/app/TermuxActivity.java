@@ -639,46 +639,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     );
     private static final Pattern BASHRC_TRAILING_BG_PATTERN = Pattern.compile("(?<!&)&$");
     private static final String TERMUX2_COLORS_CONTENT =
-        "# Termux 2: High-Contrast Monochrome AMOLED (TUI-safe for dialog/termux-change-repo/git)
-" +
-        "background=#000000
-" +
-        "foreground=#FFFFFF
-" +
-        "cursor=#FFFFFF
-" +
-        "color0=#000000
-" +
-        "color1=#666666
-" +
-        "color2=#707070
-" +
-        "color3=#7A7A7A
-" +
-        "color4=#525252
-" +
-        "color5=#626262
-" +
-        "color6=#5C5C5C
-" +
-        "color7=#D8D8D8
-" +
-        "color8=#8A8A8A
-" +
-        "color9=#CCCCCC
-" +
-        "color10=#D6D6D6
-" +
-        "color11=#E0E0E0
-" +
-        "color12=#BDBDBD
-" +
-        "color13=#CFCFCF
-" +
-        "color14=#DCDCDC
-" +
-        "color15=#FFFFFF
-";
+        "# Termux 2: High-Contrast Monochrome AMOLED (TUI-safe for dialog/termux-change-repo/git)\n" +
+        "background=#000000\n" +
+        "foreground=#FFFFFF\n" +
+        "cursor=#FFFFFF\n" +
+        "color0=#000000\n" +
+        "color1=#666666\n" +
+        "color2=#707070\n" +
+        "color3=#7A7A7A\n" +
+        "color4=#525252\n" +
+        "color5=#626262\n" +
+        "color6=#5C5C5C\n" +
+        "color7=#D8D8D8\n" +
+        "color8=#8A8A8A\n" +
+        "color9=#CCCCCC\n" +
+        "color10=#D6D6D6\n" +
+        "color11=#E0E0E0\n" +
+        "color12=#BDBDBD\n" +
+        "color13=#CFCFCF\n" +
+        "color14=#DCDCDC\n" +
+        "color15=#FFFFFF\n";
 
     private final ExecutorService mTermux2IoExecutor = Executors.newSingleThreadExecutor();
     private OnBackPressedCallback mDrawerBackCallback;
