@@ -1047,44 +1047,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(new Date(millis));
     }
 
-        enforceTwoColorBwTheme();
-    }
-
-    private void enforceTwoColorBwTheme() {
-        try {
-            java.io.File termuxDir = new java.io.File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".termux");
-            if (!termuxDir.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                termuxDir.mkdirs();
-            }
-            java.io.File colorsFile = new java.io.File(termuxDir, "colors.properties");
-            String bwColors =
-                "# Termux 2: Strictly 2 colors (Black & White AMOLED)\n" +
-                "background=#000000\n" +
-                "foreground=#FFFFFF\n" +
-                "cursor=#FFFFFF\n" +
-                "color0=#000000\n" +
-                "color1=#FFFFFF\n" +
-                "color2=#FFFFFF\n" +
-                "color3=#FFFFFF\n" +
-                "color4=#FFFFFF\n" +
-                "color5=#FFFFFF\n" +
-                "color6=#FFFFFF\n" +
-                "color7=#FFFFFF\n" +
-                "color8=#FFFFFF\n" +
-                "color9=#FFFFFF\n" +
-                "color10=#FFFFFF\n" +
-                "color11=#FFFFFF\n" +
-                "color12=#FFFFFF\n" +
-                "color13=#FFFFFF\n" +
-                "color14=#FFFFFF\n" +
-                "color15=#FFFFFF\n";
-            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(colorsFile)) {
-                fos.write(bwColors.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-        } catch (Throwable ignored) {}
-    }
-
     @SuppressLint("RtlHardcoded")
     @Override
     public void onBackPressed() {
