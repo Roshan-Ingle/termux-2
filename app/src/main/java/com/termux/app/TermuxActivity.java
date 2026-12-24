@@ -43,6 +43,7 @@ import com.termux.shared.data.DataUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
 import com.termux.app.activities.HelpActivity;
+import com.termux.app.activities.CodeEditorActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -638,26 +639,46 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     );
     private static final Pattern BASHRC_TRAILING_BG_PATTERN = Pattern.compile("(?<!&)&$");
     private static final String TERMUX2_COLORS_CONTENT =
-        "# Termux 2: Strictly 2 colors (Black & White AMOLED)\n" +
-        "background=#000000\n" +
-        "foreground=#FFFFFF\n" +
-        "cursor=#FFFFFF\n" +
-        "color0=#000000\n" +
-        "color1=#FFFFFF\n" +
-        "color2=#FFFFFF\n" +
-        "color3=#FFFFFF\n" +
-        "color4=#FFFFFF\n" +
-        "color5=#FFFFFF\n" +
-        "color6=#FFFFFF\n" +
-        "color7=#FFFFFF\n" +
-        "color8=#FFFFFF\n" +
-        "color9=#FFFFFF\n" +
-        "color10=#FFFFFF\n" +
-        "color11=#FFFFFF\n" +
-        "color12=#FFFFFF\n" +
-        "color13=#FFFFFF\n" +
-        "color14=#FFFFFF\n" +
-        "color15=#FFFFFF\n";
+        "# Termux 2: High-Contrast Monochrome AMOLED (TUI-safe for dialog/termux-change-repo/git)
+" +
+        "background=#000000
+" +
+        "foreground=#FFFFFF
+" +
+        "cursor=#FFFFFF
+" +
+        "color0=#000000
+" +
+        "color1=#666666
+" +
+        "color2=#707070
+" +
+        "color3=#7A7A7A
+" +
+        "color4=#525252
+" +
+        "color5=#626262
+" +
+        "color6=#5C5C5C
+" +
+        "color7=#D8D8D8
+" +
+        "color8=#8A8A8A
+" +
+        "color9=#CCCCCC
+" +
+        "color10=#D6D6D6
+" +
+        "color11=#E0E0E0
+" +
+        "color12=#BDBDBD
+" +
+        "color13=#CFCFCF
+" +
+        "color14=#DCDCDC
+" +
+        "color15=#FFFFFF
+";
 
     private final ExecutorService mTermux2IoExecutor = Executors.newSingleThreadExecutor();
     private OnBackPressedCallback mDrawerBackCallback;
@@ -724,6 +745,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         applyTermux2TerminalStyling();
         enforceTwoColorBwThemeAsync();
+        installTermux2EditorHookAsync();
         refreshBashrcPanelAsync(false);
     }
 
@@ -775,7 +797,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int desiredCenterY = (int) (height * 0.55f);
         int rectTop = Math.max(0, Math.min(height - exclHeightPx, desiredCenterY - exclHeightPx / 2));
         Rect leftEdgeRect = new Rect(0, rectTop, exclWidthPx, rectTop + exclHeightPx);
-        ViewCompat.setSystemGestureExclusionRects(drawer, Collections.singletonList(leftEdgeRect));
+        try { ViewCompat.setSystemGestureExclusionRects(drawer, Collections.singletonList(leftEdgeRect)); } catch (Throwable ignored) {}
     }
 
     private void setupDrawerBackAndBashrcCallbacks(@NonNull DrawerLayout drawer) {
@@ -853,9 +875,100 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        TermuxActivity.updateTermuxActivityStyling(TermuxActivity.this, false);
+                        if (mTermuxTerminalSessionActivityClient != null && mTerminalView != null && mTerminalView.mRenderer != null) {
+                            mTermuxTerminalSessionActivityClient.checkForFontAndColors();
+                        }
                     }
                 });
+            } catch (Throwable ignored) {}
+        });
+    }
+
+
+    private void installTermux2EditorHookAsync() {
+        if (mTermux2IoExecutor.isShutdown()) return;
+        final String scriptContent =
+            "# Termux 2 built-in clean code editor hook (use `nano --real <file>` for classic nano)\n" +
+            "t2edit() {\n" +
+            "  local target=\"$1\"\n" +
+            "  if [ -z \"$target\" ]; then\n" +
+            "    target=\"$PWD/untitled.txt\"\n" +
+            "  else\n" +
+            "    case \"$target\" in\n" +
+            "      /*) ;;\n" +
+            "      ~*) target=\"$HOME${target#~}\" ;;\n" +
+            "      *) target=\"$PWD/$target\" ;;\n" +
+            "    esac\n" +
+            "  fi\n" +
+            "  local am_bin=\"${PREFIX:-/data/data/com.termux/files/usr}/bin/am\"\n" +
+            "  if [ -x \"$am_bin\" ]; then\n" +
+            "    \"$am_bin\" start -n com.termux/.app.activities.CodeEditorActivity --es file_path \"$target\" >/dev/null 2>&1 && return 0\n" +
+            "  fi\n" +
+            "  am start -n com.termux/.app.activities.CodeEditorActivity --es file_path \"$target\" >/dev/null 2>&1\n" +
+            "}\n" +
+            "nano() {\n" +
+            "  if [ \"$1\" = \"--real\" ]; then\n" +
+            "    shift\n" +
+            "    command nano \"$@\"\n" +
+            "    return $?\n" +
+            "  fi\n" +
+            "  for arg in \"$@\"; do\n" +
+            "    case \"$arg\" in\n" +
+            "      -*) command nano \"$@\"; return $? ;;\n" +
+            "    esac\n" +
+            "  done\n" +
+            "  t2edit \"$1\" || command nano \"$@\"\n" +
+            "}\n" +
+            "edit() { t2edit \"$@\"; }\n";
+
+        mTermux2IoExecutor.execute(() -> {
+            try {
+                File termuxDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".termux");
+                if (!termuxDir.exists() && !termuxDir.mkdirs()) return;
+
+                File hookFile = new File(termuxDir, "t2-editor.sh");
+                byte[] expected = scriptContent.getBytes(StandardCharsets.UTF_8);
+                boolean needsWrite = !hookFile.isFile() || hookFile.length() != expected.length;
+                if (!needsWrite) {
+                    byte[] existing = new byte[expected.length];
+                    try (FileInputStream fis = new FileInputStream(hookFile)) {
+                        int read = 0;
+                        while (read < expected.length) {
+                            int n = fis.read(existing, read, expected.length - read);
+                            if (n < 0) break;
+                            read += n;
+                        }
+                        if (read != expected.length || !Arrays.equals(existing, expected)) {
+                            needsWrite = true;
+                        }
+                    }
+                }
+                if (needsWrite) {
+                    try (FileOutputStream fos = new FileOutputStream(hookFile, false)) {
+                        fos.write(expected);
+                        fos.getFD().sync();
+                    }
+                }
+
+                // Append idempotent 1-line hook to $PREFIX/etc/bash.bashrc so `nano` works in every bash session
+                File sysBashrc = new File(TermuxConstants.TERMUX_PREFIX_DIR_PATH, "etc/bash.bashrc");
+                if (sysBashrc.isFile() && sysBashrc.canWrite()) {
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader br = new BufferedReader(
+                            new InputStreamReader(new FileInputStream(sysBashrc), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            sb.append(line).append('\n');
+                        }
+                    }
+                    String marker = "# termux2-editor-hook";
+                    if (sb.indexOf(marker) < 0) {
+                        String hookLine = "\n[ -f \"$HOME/.termux/t2-editor.sh\" ] && . \"$HOME/.termux/t2-editor.sh\" " + marker + "\n";
+                        try (FileOutputStream fos = new FileOutputStream(sysBashrc, true)) {
+                            fos.write(hookLine.getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                }
             } catch (Throwable ignored) {}
         });
     }
@@ -1023,10 +1136,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         btnEdit.setOnClickListener(v -> {
             dialog.dismiss();
-            sendBashrcCommandAndCloseDrawer("command -v nano >/dev/null 2>&1 && nano ~/.bashrc || vi ~/.bashrc\n");
+            DrawerLayout drawer = getDrawer();
+            if (drawer != null) drawer.closeDrawer(GravityCompat.START);
+            String bashrcPath = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".bashrc").getAbsolutePath();
+            startActivity(CodeEditorActivity.newIntent(TermuxActivity.this, bashrcPath));
         });
 
-        dialog.show();
+        try { dialog.show(); } catch (Throwable ignored) {}
     }
 
     private void sendBashrcCommandAndCloseDrawer(@NonNull String command) {
@@ -1047,11 +1163,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(new Date(millis));
     }
 
-    @SuppressLint("RtlHardcoded")
     @Override
     public void onBackPressed() {
-        if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
-            getDrawer().closeDrawers();
+        DrawerLayout drawer = getDrawer();
+        if (drawer != null && drawer.isDrawerOpen(GravityCompat.START)) {
+            drawer.closeDrawer(GravityCompat.START);
         } else {
             finishActivityIfNotFinishing();
         }

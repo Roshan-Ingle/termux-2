@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <!-- Minimal Material You Top Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="#000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_back"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Back"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="←"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            app:cornerRadius="20dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp">
+
+            <TextView
+                android:id="@+id/editor_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:fontFamily="@font/google_sans_code_regular"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:text="untitled"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/editor_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="start"
+                android:fontFamily="@font/google_sans_code_regular"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:text=""
+                android:textColor="#80FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_find"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:contentDescription="Find"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="⌕"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            app:cornerRadius="19dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_undo"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:contentDescription="Undo"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="↶"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            app:cornerRadius="19dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_save"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:text="Save"
+            android:textAllCaps="false"
+            android:textColor="#000000"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:backgroundTint="#FFFFFF"
+            app:cornerRadius="18dp"
+            app:rippleColor="#33000000" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1FFFFFFF" />
+
+    <!-- Toggleable Inline Find Bar -->
+    <LinearLayout
+        android:id="@+id/editor_find_bar"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:background="#000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/editor_find_input"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:hint="Find in file..."
+            android:imeOptions="actionSearch"
+            android:inputType="text|textNoSuggestions"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#66FFFFFF"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/editor_find_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:paddingHorizontal="8dp"
+            android:text="0/0"
+            android:textColor="#80FFFFFF"
+            android:textSize="11sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_find_prev"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="↑"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            app:cornerRadius="17dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_find_next"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="↓"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            app:cornerRadius="17dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_find_close"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="✕"
+            android:textColor="#B3FFFFFF"
+            android:textSize="13sp"
+            app:cornerRadius="17dp"
+            app:rippleColor="#26FFFFFF" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/editor_find_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1FFFFFFF"
+        android:visibility="gone" />
+
+    <!-- Clean Notes-Like Code Editor Area -->
+    <ScrollView
+        android:id="@+id/editor_scroll_view"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#000000"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="vertical">
+
+        <EditText
+            android:id="@+id/editor_edit_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:gravity="top|start"
+            android:hint="Start typing..."
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:lineSpacingMultiplier="1.35"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="120dp"
+            android:scrollHorizontally="false"
+            android:textColor="#FFFFFF"
+            android:textColorHighlight="#40FFFFFF"
+            android:textColorHint="#4DFFFFFF"
+            android:textCursorDrawable="@null"
+            android:textSize="14sp" />
+    </ScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1FFFFFFF" />
+
+    <!-- Minimal Bottom Status & Quick Navigation Strip -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:background="#000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <TextView
+            android:id="@+id/editor_status_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:singleLine="true"
+            android:text="Ln 1, Col 1"
+            android:textColor="#80FFFFFF"
+            android:textSize="11sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_tab"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Tab"
+            android:textAllCaps="false"
+            android:textColor="#B3FFFFFF"
+            android:textSize="11sp"
+            app:cornerRadius="10dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_top"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Top"
+            android:textAllCaps="false"
+            android:textColor="#B3FFFFFF"
+            android:textSize="11sp"
+            app:cornerRadius="10dp"
+            app:rippleColor="#26FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/editor_btn_bottom"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:fontFamily="@font/google_sans_code_regular"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="End"
+            android:textAllCaps="false"
+            android:textColor="#B3FFFFFF"
+            android:textSize="11sp"
+            app:cornerRadius="10dp"
+            app:rippleColor="#26FFFFFF" />
+    </LinearLayout>
+
+</LinearLayout>

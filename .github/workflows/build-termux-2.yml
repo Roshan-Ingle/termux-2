@@ -48,10 +48,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ARM64_APK=$(ls app/build/outputs/apk/debug/*arm64-v8a.apk | head -n 1)
-          gh release delete v2.0.0 --yes --cleanup-tag || true
-          gh release create v2.0.0 "$ARM64_APK" \
-            --title "Termux 2 v2.0.0" \
-            --notes "Termux 2 v2.0.0 — arm64-v8a only. Pure Black & White AMOLED Material You build based on official termux/termux-app (com.termux, apt-android-7). Swipe right from the left edge to open menu (no 3-dot button). Built-in ~/.bashrc automation monitor panel (viewer, Reload, Edit). Async startup I/O + zero idle polling. Default font: Google Sans Code."
+          gh release delete v2.1.0 --yes --cleanup-tag || true
+          gh release create v2.1.0 "$ARM64_APK" \
+            --title "Termux 2 v2.1.0" \
+            --notes "Termux 2 v2.1.0 — arm64-v8a only. Pure Black & White AMOLED Material You build based on official termux/termux-app (com.termux, apt-android-7). Swipe right from the left edge to open menu (no 3-dot button). Built-in ~/.bashrc automation monitor panel (viewer, Reload, Edit). Built-in clean notes-like Code Editor (intercepts `nano <file>` + .bashrc Edit). Fixed termux-change-repo invisible text with TUI-safe monochrome ANSI palette & crash guards. Default font: Google Sans Code."
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4

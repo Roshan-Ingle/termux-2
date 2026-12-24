@@ -506,7 +506,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
             final Typeface t2Fallback = ResourcesCompat.getFont(mActivity, R.font.google_sans_code_regular);
             final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : (t2Fallback != null ? t2Fallback : Typeface.MONOSPACE);
-            mActivity.getTerminalView().setTypeface(newTypeface);
+            if (mActivity.getTerminalView() != null && mActivity.getTerminalView().mRenderer != null) mActivity.getTerminalView().setTypeface(newTypeface);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }
