@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- ListView singleChoice sets state_activated="true" on non-Checkable MaterialTextView -->
     <item android:state_activated="true">
-        <shape android:shape="rectangle">
-            <solid android:color="#FFFFFF" />
-            <corners android:radius="26dp" />
-        </shape>
+        <ripple android:color="#33000000">
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="#FFFFFF" />
+                    <corners android:radius="16dp" />
+                </shape>
+            </item>
+        </ripple>
     </item>
     <item>
-        <ripple android:color="#22FFFFFF">
+        <ripple android:color="#26FFFFFF">
             <item android:id="@android:id/mask">
                 <shape android:shape="rectangle">
                     <solid android:color="#FFFFFF" />
-                    <corners android:radius="26dp" />
+                    <corners android:radius="16dp" />
                 </shape>
             </item>
         </ripple>

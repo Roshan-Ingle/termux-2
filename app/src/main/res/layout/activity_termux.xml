@@ -4,46 +4,14 @@
     android:id="@+id/activity_termux_root_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000"
-    android:orientation="vertical"
-    android:fitsSystemWindows="true">
-
-    <!-- Minimal Material You Top Bar: 3-dot menu on the LEFT side -->
-    <LinearLayout
-        android:id="@+id/termux2_top_bar"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:background="#000000"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="4dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/termux2_menu_button"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:contentDescription="Open sessions menu"
-            android:fontFamily="@font/google_sans_code"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:padding="0dp"
-            android:text="⋮"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            app:cornerRadius="24dp"
-            app:rippleColor="#22FFFFFF" />
-    </LinearLayout>
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
     <RelativeLayout
         android:id="@+id/activity_termux_root_relative_layout"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#000000"
-        android:orientation="vertical">
+        android:layout_weight="1">
 
         <androidx.drawerlayout.widget.DrawerLayout
             android:id="@+id/drawer_layout"
@@ -52,31 +20,31 @@
             android:layout_alignParentTop="true"
             android:layout_above="@+id/terminal_toolbar_view_pager">
 
-            <!-- Pure AMOLED Black Full-Height Terminal -->
+            <!-- Pure AMOLED Black Full-Height Terminal (Open menu via right-swipe from left edge) -->
             <com.termux.view.TerminalView
                 android:id="@+id/terminal_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="#000000"
-                android:paddingHorizontal="6dp"
                 android:defaultFocusHighlightEnabled="false"
+                android:focusable="true"
                 android:focusableInTouchMode="true"
+                android:paddingHorizontal="6dp"
                 android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
                 android:scrollbars="vertical"
                 tools:ignore="UnusedAttribute" />
 
-            <!-- Material You Left Drawer: Clean Session List & New Session Button -->
+            <!-- Material You Left Drawer: Sessions, .bashrc Automation Panel & Actions -->
             <LinearLayout
                 android:id="@+id/left_drawer"
                 android:layout_width="280dp"
                 android:layout_height="match_parent"
                 android:layout_gravity="start"
                 android:background="@drawable/bg_drawer_t2"
-                android:choiceMode="singleChoice"
                 android:descendantFocusability="blocksDescendants"
-                android:divider="@android:color/transparent"
-                android:dividerHeight="0dp"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
 
                 <!-- Header -->
                 <LinearLayout
@@ -86,14 +54,14 @@
                     android:orientation="horizontal"
                     android:paddingStart="24dp"
                     android:paddingEnd="12dp"
-                    android:paddingTop="24dp"
-                    android:paddingBottom="16dp">
+                    android:paddingTop="16dp"
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:fontFamily="@font/google_sans_code"
+                        android:fontFamily="@font/google_sans_code_regular"
                         android:text="Termux 2"
                         android:textColor="#FFFFFF"
                         android:textSize="20sp"
@@ -101,67 +69,164 @@
 
                     <ImageButton
                         android:id="@+id/settings_button"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_open_settings"
-                        android:padding="12dp"
+                        android:padding="10dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_settings"
                         app:tint="#FFFFFF" />
                 </LinearLayout>
 
+                <!-- Session list -->
                 <ListView
                     android:id="@+id/terminal_sessions_list"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_gravity="top"
                     android:layout_weight="1"
+                    android:cacheColorHint="#000000"
                     android:choiceMode="singleChoice"
+                    android:clipToPadding="false"
                     android:divider="@android:color/transparent"
                     android:dividerHeight="6dp"
+                    android:listSelector="@android:color/transparent"
                     android:longClickable="true"
+                    android:overScrollMode="never"
                     android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp" />
+                    android:paddingVertical="8dp"
+                    android:scrollbars="none" />
+
+                <!-- Compact .bashrc automation monitor card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/bashrc_summary_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="10dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    app:cardBackgroundColor="#000000"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:rippleColor="#26FFFFFF"
+                    app:strokeColor="#26FFFFFF"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="@font/google_sans_code_regular"
+                                android:includeFontPadding="false"
+                                android:text="~/.bashrc"
+                                android:textColor="#FFFFFF"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/bashrc_status_badge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/google_sans_code_regular"
+                                android:includeFontPadding="false"
+                                android:letterSpacing="0.06"
+                                android:text="LOADING"
+                                android:textColor="#B3FFFFFF"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/bashrc_summary_stats"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/google_sans_code_regular"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="2dp"
+                            android:maxLines="2"
+                            android:text="Scanning shell automation..."
+                            android:textColor="#B3FFFFFF"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/bashrc_summary_modified"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/google_sans_code_regular"
+                            android:includeFontPadding="false"
+                            android:singleLine="true"
+                            android:text="Tap to inspect, reload, or edit"
+                            android:textColor="#80FFFFFF"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <!-- Material You Action Dock -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingHorizontal="12dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="8dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/new_session_button"
                         style="@style/Widget.Material3.Button"
                         android:layout_width="match_parent"
-                        android:layout_height="52dp"
+                        android:layout_height="48dp"
                         android:layout_marginBottom="8dp"
-                        android:fontFamily="@font/google_sans_code"
+                        android:fontFamily="@font/google_sans_code_regular"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
+                        android:minHeight="48dp"
                         android:text="@string/action_new_session"
                         android:textAllCaps="false"
                         android:textColor="#000000"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:textStyle="bold"
                         app:backgroundTint="#FFFFFF"
-                        app:cornerRadius="26dp" />
+                        app:cornerRadius="24dp"
+                        app:rippleColor="#33000000" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/toggle_keyboard_button"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
-                        android:fontFamily="@font/google_sans_code"
+                        android:fontFamily="@font/google_sans_code_regular"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
+                        android:minHeight="44dp"
                         android:text="@string/action_toggle_soft_keyboard"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
+                        app:backgroundTint="#000000"
                         app:cornerRadius="22dp"
-                        app:rippleColor="#22FFFFFF" />
+                        app:rippleColor="#26FFFFFF"
+                        app:strokeColor="#26FFFFFF"
+                        app:strokeWidth="1dp" />
                 </LinearLayout>
             </LinearLayout>
 

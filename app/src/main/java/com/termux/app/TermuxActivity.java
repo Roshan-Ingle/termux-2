@@ -69,6 +69,32 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
 import java.util.Arrays;
+import android.app.Dialog;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
+import android.util.TypedValue;
+import android.view.Window;
+import android.widget.TextView;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.customview.widget.ViewDragHelper;
+import com.google.android.material.card.MaterialCardView;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 /**
  * A terminal emulator activity.
@@ -353,6 +379,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
+        mTermux2IoExecutor.shutdownNow();
 
         if (mIsInvalidState) return;
 
@@ -602,22 +629,423 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-    @SuppressLint("RtlHardcoded")
+    private static final int DRAWER_EDGE_SIZE_DP = 56;
+    private static final int GESTURE_EXCLUSION_WIDTH_DP = 40;
+    private static final int GESTURE_EXCLUSION_HEIGHT_DP = 200;
+    private static final int BASHRC_PREVIEW_MAX_CHARS = 64 * 1024;
+    private static final Pattern BASHRC_DAEMON_PATTERN = Pattern.compile(
+        "\\b(nohup|tmux|screen|crontab|pm2|python3?|node|bash|sh)\\b"
+    );
+    private static final Pattern BASHRC_TRAILING_BG_PATTERN = Pattern.compile("(?<!&)&$");
+    private static final String TERMUX2_COLORS_CONTENT =
+        "# Termux 2: Strictly 2 colors (Black & White AMOLED)\n" +
+        "background=#000000\n" +
+        "foreground=#FFFFFF\n" +
+        "cursor=#FFFFFF\n" +
+        "color0=#000000\n" +
+        "color1=#FFFFFF\n" +
+        "color2=#FFFFFF\n" +
+        "color3=#FFFFFF\n" +
+        "color4=#FFFFFF\n" +
+        "color5=#FFFFFF\n" +
+        "color6=#FFFFFF\n" +
+        "color7=#FFFFFF\n" +
+        "color8=#FFFFFF\n" +
+        "color9=#FFFFFF\n" +
+        "color10=#FFFFFF\n" +
+        "color11=#FFFFFF\n" +
+        "color12=#FFFFFF\n" +
+        "color13=#FFFFFF\n" +
+        "color14=#FFFFFF\n" +
+        "color15=#FFFFFF\n";
+
+    private final ExecutorService mTermux2IoExecutor = Executors.newSingleThreadExecutor();
+    private OnBackPressedCallback mDrawerBackCallback;
+    private boolean mBashrcDrawerListenerAttached = false;
+    private volatile BashrcSnapshot mLatestBashrcSnapshot;
+    private long mLastBashrcMtime = -1L;
+    private long mLastBashrcLength = -1L;
+
+    private MaterialCardView mBashrcSummaryCard;
+    private TextView mBashrcStatusBadge;
+    private TextView mBashrcSummaryStats;
+    private TextView mBashrcSummaryModified;
+
+    private static final class BashrcSnapshot {
+        final boolean exists;
+        final boolean empty;
+        final boolean truncated;
+        final int activeLines;
+        final int aliasCount;
+        final int exportCount;
+        final int daemonCount;
+        final long lastModifiedMs;
+        final String content;
+        final String errorMessage;
+
+        BashrcSnapshot(boolean exists, boolean empty, boolean truncated,
+                       int activeLines, int aliasCount, int exportCount, int daemonCount,
+                       long lastModifiedMs, String content, String errorMessage) {
+            this.exists = exists;
+            this.empty = empty;
+            this.truncated = truncated;
+            this.activeLines = activeLines;
+            this.aliasCount = aliasCount;
+            this.exportCount = exportCount;
+            this.daemonCount = daemonCount;
+            this.lastModifiedMs = lastModifiedMs;
+            this.content = content;
+            this.errorMessage = errorMessage;
+        }
+    }
+
     private void setupTermux2MinimalUi() {
-        View menuBtn = findViewById(R.id.termux2_menu_button);
-        if (menuBtn != null) {
-            menuBtn.setOnClickListener(v -> getDrawer().openDrawer(Gravity.LEFT));
+        final DrawerLayout drawer = getDrawer();
+        if (drawer != null) {
+            drawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.START);
+            increaseDrawerLeftEdgeSize(drawer, DRAWER_EDGE_SIZE_DP);
+            updateLeftEdgeGestureExclusion(drawer);
+            drawer.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                              oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                    updateLeftEdgeGestureExclusion(drawer);
+                }
+            });
+            setupDrawerBackAndBashrcCallbacks(drawer);
         }
 
-        if (mTerminalView != null) {
-            mTerminalView.setBackgroundColor(Color.BLACK);
-            try {
-                Typeface gsc = ResourcesCompat.getFont(this, R.font.google_sans_code_regular);
-                if (gsc != null) {
-                    mTerminalView.setTypeface(gsc);
-                }
-            } catch (Throwable ignored) {}
+        mBashrcSummaryCard = findViewById(R.id.bashrc_summary_card);
+        mBashrcStatusBadge = findViewById(R.id.bashrc_status_badge);
+        mBashrcSummaryStats = findViewById(R.id.bashrc_summary_stats);
+        mBashrcSummaryModified = findViewById(R.id.bashrc_summary_modified);
+        if (mBashrcSummaryCard != null) {
+            mBashrcSummaryCard.setOnClickListener(v -> showBashrcViewerDialog());
         }
+
+        applyTermux2TerminalStyling();
+        enforceTwoColorBwThemeAsync();
+        refreshBashrcPanelAsync(false);
+    }
+
+    private void applyTermux2TerminalStyling() {
+        if (mTerminalView == null) return;
+        mTerminalView.setBackgroundColor(Color.BLACK);
+        try {
+            Typeface gsc = ResourcesCompat.getFont(this, R.font.google_sans_code_regular);
+            if (gsc != null && mTerminalView.mRenderer != null) {
+                mTerminalView.setTypeface(gsc);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void increaseDrawerLeftEdgeSize(@NonNull DrawerLayout drawer, int edgeSizeDp) {
+        try {
+            Field leftDraggerField = DrawerLayout.class.getDeclaredField("mLeftDragger");
+            leftDraggerField.setAccessible(true);
+            ViewDragHelper leftDragger = (ViewDragHelper) leftDraggerField.get(drawer);
+            if (leftDragger == null) return;
+
+            Field edgeSizeField = ViewDragHelper.class.getDeclaredField("mEdgeSize");
+            edgeSizeField.setAccessible(true);
+            int currentEdgePx = edgeSizeField.getInt(leftDragger);
+            int targetEdgePx = dpToPx(edgeSizeDp);
+            if (targetEdgePx > currentEdgePx) {
+                edgeSizeField.setInt(leftDragger, targetEdgePx);
+            }
+        } catch (Exception ignored) {
+            // Keep DrawerLayout default edge size if internals change.
+        }
+    }
+
+    private void updateLeftEdgeGestureExclusion(@NonNull DrawerLayout drawer) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        int height = drawer.getHeight();
+        int width = drawer.getWidth();
+        if (height <= 0 || width <= 0) return;
+
+        if (drawer.isDrawerOpen(GravityCompat.START)) {
+            ViewCompat.setSystemGestureExclusionRects(drawer, Collections.emptyList());
+            return;
+        }
+
+        int exclWidthPx = Math.min(dpToPx(GESTURE_EXCLUSION_WIDTH_DP), width / 4);
+        int maxExclHeightPx = dpToPx(GESTURE_EXCLUSION_HEIGHT_DP);
+        int exclHeightPx = Math.min(height, maxExclHeightPx);
+
+        int desiredCenterY = (int) (height * 0.55f);
+        int rectTop = Math.max(0, Math.min(height - exclHeightPx, desiredCenterY - exclHeightPx / 2));
+        Rect leftEdgeRect = new Rect(0, rectTop, exclWidthPx, rectTop + exclHeightPx);
+        ViewCompat.setSystemGestureExclusionRects(drawer, Collections.singletonList(leftEdgeRect));
+    }
+
+    private void setupDrawerBackAndBashrcCallbacks(@NonNull DrawerLayout drawer) {
+        if (mDrawerBackCallback == null) {
+            mDrawerBackCallback = new OnBackPressedCallback(drawer.isDrawerOpen(GravityCompat.START)) {
+                @Override
+                public void handleOnBackPressed() {
+                    drawer.closeDrawer(GravityCompat.START);
+                }
+            };
+            getOnBackPressedDispatcher().addCallback(this, mDrawerBackCallback);
+        }
+
+        if (!mBashrcDrawerListenerAttached) {
+            mBashrcDrawerListenerAttached = true;
+            drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+                @Override
+                public void onDrawerOpened(@NonNull View drawerView) {
+                    if (mDrawerBackCallback != null) mDrawerBackCallback.setEnabled(true);
+                    updateLeftEdgeGestureExclusion(drawer);
+                    if (drawerView.getId() == R.id.left_drawer) {
+                        refreshBashrcPanelAsync(false);
+                    }
+                }
+
+                @Override
+                public void onDrawerClosed(@NonNull View drawerView) {
+                    if (mDrawerBackCallback != null) mDrawerBackCallback.setEnabled(false);
+                    updateLeftEdgeGestureExclusion(drawer);
+                }
+            });
+        }
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()));
+    }
+
+    private void enforceTwoColorBwThemeAsync() {
+        if (mTermux2IoExecutor.isShutdown()) return;
+        final byte[] expected = TERMUX2_COLORS_CONTENT.getBytes(StandardCharsets.UTF_8);
+        final File termuxDir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".termux");
+        final File colorsFile = new File(termuxDir, "colors.properties");
+
+        mTermux2IoExecutor.execute(() -> {
+            try {
+                if (colorsFile.isFile() && colorsFile.length() == expected.length) {
+                    byte[] existing = new byte[expected.length];
+                    try (FileInputStream fis = new FileInputStream(colorsFile)) {
+                        int read = 0;
+                        while (read < expected.length) {
+                            int n = fis.read(existing, read, expected.length - read);
+                            if (n < 0) break;
+                            read += n;
+                        }
+                        if (read == expected.length && Arrays.equals(existing, expected)) {
+                            return; // Already written identically: zero flash write, zero reload
+                        }
+                    }
+                }
+                if (!termuxDir.exists() && !termuxDir.mkdirs()) return;
+
+                File tmp = new File(termuxDir, "colors.properties.tmp");
+                try (FileOutputStream fos = new FileOutputStream(tmp, false)) {
+                    fos.write(expected);
+                    fos.getFD().sync();
+                }
+                if (!tmp.renameTo(colorsFile)) {
+                    try (FileOutputStream fos = new FileOutputStream(colorsFile, false)) {
+                        fos.write(expected);
+                    }
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
+                }
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        TermuxActivity.updateTermuxActivityStyling(TermuxActivity.this, false);
+                    }
+                });
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void refreshBashrcPanelAsync(boolean force) {
+        if (mTermux2IoExecutor.isShutdown() || isFinishing() || isDestroyed()) return;
+        mTermux2IoExecutor.execute(() -> {
+            File bashrc = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".bashrc");
+            boolean exists = bashrc.exists() && bashrc.isFile();
+            long mtime = exists ? bashrc.lastModified() : -2L;
+            long len = exists ? bashrc.length() : -2L;
+            if (!force && mLatestBashrcSnapshot != null && mtime == mLastBashrcMtime && len == mLastBashrcLength) {
+                return;
+            }
+            mLastBashrcMtime = mtime;
+            mLastBashrcLength = len;
+
+            final BashrcSnapshot snapshot = readAndParseBashrc(bashrc, exists, mtime);
+            mLatestBashrcSnapshot = snapshot;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                bindBashrcSummary(snapshot);
+            });
+        });
+    }
+
+    private BashrcSnapshot readAndParseBashrc(@NonNull File bashrc, boolean exists, long lastModified) {
+        if (!exists) {
+            return new BashrcSnapshot(false, true, false, 0, 0, 0, 0, 0L, "", null);
+        }
+        int activeLines = 0;
+        int aliasCount = 0;
+        int exportCount = 0;
+        int daemonCount = 0;
+        boolean truncated = false;
+        StringBuilder preview = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(bashrc), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (preview.length() < BASHRC_PREVIEW_MAX_CHARS) {
+                    if (preview.length() > 0) preview.append('\n');
+                    int remaining = BASHRC_PREVIEW_MAX_CHARS - preview.length();
+                    if (line.length() > remaining) {
+                        preview.append(line, 0, remaining);
+                        truncated = true;
+                    } else {
+                        preview.append(line);
+                    }
+                } else {
+                    truncated = true;
+                }
+
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+
+                activeLines++;
+                if (trimmed.startsWith("alias ") || trimmed.equals("alias")) aliasCount++;
+                if (trimmed.startsWith("export ")) exportCount++;
+                if (BASHRC_TRAILING_BG_PATTERN.matcher(trimmed).find()
+                        || BASHRC_DAEMON_PATTERN.matcher(trimmed).find()) {
+                    daemonCount++;
+                }
+            }
+        } catch (Exception e) {
+            return new BashrcSnapshot(true, false, false, 0, 0, 0, 0, lastModified, "", e.getMessage());
+        }
+
+        String content = preview.toString();
+        return new BashrcSnapshot(
+            true, content.trim().isEmpty(), truncated,
+            activeLines, aliasCount, exportCount, daemonCount,
+            lastModified, content, null
+        );
+    }
+
+    private void bindBashrcSummary(@NonNull BashrcSnapshot s) {
+        if (mBashrcStatusBadge == null || mBashrcSummaryStats == null || mBashrcSummaryModified == null) {
+            return;
+        }
+        if (s.errorMessage != null) {
+            mBashrcStatusBadge.setText("ERROR");
+            mBashrcSummaryStats.setText("Unable to read .bashrc");
+            mBashrcSummaryModified.setText(s.errorMessage);
+            return;
+        }
+        if (!s.exists) {
+            mBashrcStatusBadge.setText("MISSING");
+            mBashrcSummaryStats.setText("No .bashrc found");
+            mBashrcSummaryModified.setText("Tap Edit to create ~/.bashrc");
+            return;
+        }
+        if (s.empty) {
+            mBashrcStatusBadge.setText("EMPTY");
+            mBashrcSummaryStats.setText("Empty file (0 active lines)");
+            mBashrcSummaryModified.setText("Updated " + formatBashrcTimestamp(s.lastModifiedMs));
+            return;
+        }
+        mBashrcStatusBadge.setText("ACTIVE");
+        mBashrcSummaryStats.setText(String.format(
+            Locale.US,
+            "%d lines · %d alias · %d export · %d bg",
+            s.activeLines, s.aliasCount, s.exportCount, s.daemonCount
+        ));
+        mBashrcSummaryModified.setText("Updated " + formatBashrcTimestamp(s.lastModifiedMs));
+    }
+
+    private void showBashrcViewerDialog() {
+        if (isFinishing() || isDestroyed()) return;
+
+        BashrcSnapshot s = mLatestBashrcSnapshot;
+        if (s == null) {
+            refreshBashrcPanelAsync(true);
+            s = new BashrcSnapshot(false, true, false, 0, 0, 0, 0, 0L, "", null);
+        }
+
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_bashrc_viewer);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.90f);
+            window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setGravity(Gravity.CENTER);
+        }
+
+        TextView tvModified = dialog.findViewById(R.id.bashrc_dialog_modified);
+        TextView tvStats = dialog.findViewById(R.id.bashrc_dialog_stats);
+        TextView tvContent = dialog.findViewById(R.id.bashrc_dialog_content);
+        View btnClose = dialog.findViewById(R.id.bashrc_btn_close);
+        View btnReload = dialog.findViewById(R.id.bashrc_btn_reload);
+        View btnEdit = dialog.findViewById(R.id.bashrc_btn_edit);
+
+        if (s.errorMessage != null) {
+            tvModified.setText("");
+            tvStats.setText("Read error");
+            tvContent.setText("Unable to read ~/.bashrc:\n" + s.errorMessage);
+        } else if (!s.exists) {
+            tvModified.setText("not created");
+            tvStats.setText("0 active lines");
+            tvContent.setText("No .bashrc found at:\n" + TermuxConstants.TERMUX_HOME_DIR_PATH + "/.bashrc");
+        } else if (s.empty) {
+            tvModified.setText(formatBashrcTimestamp(s.lastModifiedMs));
+            tvStats.setText("Empty · 0 active lines");
+            tvContent.setText("(empty .bashrc)");
+        } else {
+            tvModified.setText(formatBashrcTimestamp(s.lastModifiedMs));
+            tvStats.setText(String.format(
+                Locale.US,
+                "%d active · %d alias · %d export · %d bg/daemon",
+                s.activeLines, s.aliasCount, s.exportCount, s.daemonCount
+            ));
+            tvContent.setText(s.truncated
+                ? s.content + "\n\n... (preview truncated at 64 KB)"
+                : s.content);
+        }
+
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+        btnReload.setOnClickListener(v -> {
+            dialog.dismiss();
+            sendBashrcCommandAndCloseDrawer("source ~/.bashrc\n");
+        });
+        btnEdit.setOnClickListener(v -> {
+            dialog.dismiss();
+            sendBashrcCommandAndCloseDrawer("command -v nano >/dev/null 2>&1 && nano ~/.bashrc || vi ~/.bashrc\n");
+        });
+
+        dialog.show();
+    }
+
+    private void sendBashrcCommandAndCloseDrawer(@NonNull String command) {
+        DrawerLayout drawer = getDrawer();
+        if (drawer != null) {
+            drawer.closeDrawer(GravityCompat.START);
+        }
+        TerminalSession session = getCurrentSession();
+        if (session == null) {
+            Toast.makeText(this, "No active terminal session", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        session.write(command);
+    }
+
+    private String formatBashrcTimestamp(long millis) {
+        if (millis <= 0L) return "unknown";
+        return new SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(new Date(millis));
+    }
 
         enforceTwoColorBwTheme();
     }
@@ -679,7 +1107,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (text == null || text.isEmpty()) return;
         if (mLastToast != null) mLastToast.cancel();
         mLastToast = Toast.makeText(TermuxActivity.this, text, longDuration ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT);
-        mLastToast.setGravity(Gravity.TOP, 0, 0);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) mLastToast.setGravity(Gravity.TOP, 0, 0);
         mLastToast.show();
     }
 
@@ -1047,6 +1475,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onReloadActivityStyling();
+
+        applyTermux2TerminalStyling();
 
         // To change the activity and drawer theme, activity needs to be recreated.
         // It will destroy the activity, including all stored variables and views, and onCreate()
